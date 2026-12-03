@@ -1,7 +1,10 @@
 package com.learning.milionaar.service;
 
 import com.learning.milionaar.model.Score;
-import com.learning.milionaar.repository.ScoreRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.TypedQuery;
+import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -9,18 +12,25 @@ import java.util.List;
 @Service
 public class ScoreService {
 
-    private final ScoreRepository scoreRepository;
+    @PersistenceContext
+    private EntityManager em;
 
-    public ScoreService(ScoreRepository scoreRepository) {
-        this.scoreRepository = scoreRepository;
-    }
-
+    @Transactional
     public void saveScore(String playerName, long prize) {
-        String cleanName = (playerName == null || playerName.isBlank()) ? "Player" : playerName.trim();
-        scoreRepository.save(new Score(cleanName, prize));
+        String name = "Игрок";
+        if (playerName != null && !playerName.isBlank()) {
+            name = playerName.trim();
+        }
+        Score score = new Score(name, prize);
+        em.persist(score);
     }
 
     public List<Score> getTopScores() {
-        return scoreRepository.findTop10ByOrderByPrizeDescPlayedAtDesc();
+        TypedQuery<Score> query = em.createQuery(
+                "SELECT s FROM Score s ORDER BY s.prize DESC, s.playedAt DESC",
+                Score.class
+        );
+        query.setMaxResults(10);
+        return query.getResultList();
     }
 }

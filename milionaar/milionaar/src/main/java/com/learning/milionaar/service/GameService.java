@@ -4,9 +4,7 @@ import com.learning.milionaar.model.Question;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Random;
 
 @Service
 public class GameService {
@@ -17,7 +15,6 @@ public class GameService {
     };
 
     private final QuestionService questionService;
-    private final Random random = new Random();
 
     private List<Question> questions = new ArrayList<>();
     private int step = 0;
@@ -38,44 +35,43 @@ public class GameService {
         prize = 0;
         safePrize = 0;
         canUse5050 = true;
-        hiddenOptions.clear();
+        hiddenOptions = new ArrayList<>();
         gameOver = questions.isEmpty();
+        message = "";
         if (questions.isEmpty()) {
-            message = "Добавь вопросы в разделе /admin";
-        } else {
-            message = "";
+            message = "Нет вопросов";
         }
     }
 
     public Question getCurrentQuestion() {
-        if (gameOver || step < 0 || step >= questions.size()) {
+        if (gameOver || step >= questions.size()) {
             return null;
         }
         return questions.get(step);
     }
 
     public void answer(int option) {
-        Question current = getCurrentQuestion();
-        if (gameOver || current == null) {
+        Question q = getCurrentQuestion();
+        if (q == null) {
             return;
         }
 
-        if (option == current.getCorrectOption()) {
+        if (option == q.getCorrectOption()) {
             prize = PRIZES[step];
             if (step == 3) safePrize = 1_000L;
             if (step == 7) safePrize = 25_000L;
 
-            hiddenOptions.clear();
+            hiddenOptions = new ArrayList<>();
             step++;
 
-            if (step >= questions.size()) {
+            if (step == questions.size()) {
                 gameOver = true;
-                message = "Победа! Вы выиграли " + prize + " €!";
+                message = "Победа! Выиграно: " + prize + " €";
             }
         } else {
             prize = safePrize;
             gameOver = true;
-            message = "Неверно! Итоговый выигрыш: " + prize + " €.";
+            message = "Неверно! Итог: " + prize + " €";
         }
     }
 
@@ -85,24 +81,21 @@ public class GameService {
             return;
         }
 
-        List<Integer> wrong = new ArrayList<>();
+        List<Integer> toHide = new ArrayList<>();
         for (int i = 1; i <= 4; i++) {
-            if (i != q.getCorrectOption()) {
-                wrong.add(i);
+            if (i != q.getCorrectOption() && toHide.size() < 2) {
+                toHide.add(i);
             }
         }
-        Collections.shuffle(wrong, random);
-
-        hiddenOptions = List.of(wrong.get(0), wrong.get(1));
+        hiddenOptions = toHide;
         canUse5050 = false;
     }
 
     public void takeMoney() {
-        if (gameOver) {
-            return;
+        if (!gameOver) {
+            gameOver = true;
+            message = "Забрано: " + prize + " €";
         }
-        gameOver = true;
-        message = "Вы забрали " + prize + " €.";
     }
 
     public int getStep() {
